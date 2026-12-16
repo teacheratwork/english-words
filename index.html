@@ -341,17 +341,20 @@ const THEMES = [
 // Parole e verbi dell'argomento scelto: i giochi leggono sempre questi due.
 let theme = null, OBJECTS = [], VERBS = [];
 const ROUND = { touch: 8, say: 6, build: 6 };
-// Pallino rosso detto da solo, con grafie solo per la voce (come "roola"), scelte a orecchio
-// sul tablet il 2026-12-16 fra 14 prove: "the" scritto normale suonava come "a", "thuh" no;
-// "a" isolata si leggeva come la lettera ("ei"), "uh" no. Il blu resta "at".
-// Su Android (voci Google: Pixel, tablet) "thuh" suonava ancora come "a": lì "the" si chiede
-// alla voce con il suono esatto (comando SSML, IPA ðə), scelto a orecchio sul Pixel lo
-// stesso giorno. Sul PC resta "thuh": non è detto che le sue voci capiscano il comando.
-const IS_ANDROID = /Android/i.test(navigator.userAgent);
-const ART_SAY = {
-  the: IS_ANDROID ? '<speak><phoneme alphabet="ipa" ph="ðə">the</phoneme></speak>' : "thuh",
-  a: "uh",
-};
+// Pallino rosso: l'articolo detto da solo è un file audio, non la sintesi (2026-12-16).
+// La sintesi lo sbagliava: "the" scritto normale suonava "a" sulle voci Google di Android,
+// e il comando SSML con il suono esatto funzionava solo a volte. I due file sono la voce
+// Google del Pixel registrata (registratore dello schermo, audio del dispositivo) mentre
+// diceva "the" con il comando SSML (IPA ðə) e "a" scritto "uh"; sorgente in
+// riferimenti/audio-articoli/. Se un file non parte, ripiego sulla sintesi (ART_SAY).
+// Il blu "at" resta alla sintesi: non ha mai sbagliato.
+const ART_AUDIO = { the: new Audio("audio/the.mp3"), a: new Audio("audio/a.mp3") };
+const ART_SAY = { the: "thuh", a: "uh" };
+function stopClips() { Object.values(ART_AUDIO).forEach((a) => { a.pause(); a.currentTime = 0; }); }
+function playArticle(art) {
+  speechSynthesis.cancel(); stopClips();
+  ART_AUDIO[art].play().catch(() => speak(ART_SAY[art]));
+}
 const RED = "var(--red)", BLUE = "var(--blue)";
 
 /* ---------- utilità ---------- */
@@ -401,6 +404,7 @@ function bestVoice(lang) {
 function speak(text, { slow = false, lang = "en-GB" } = {}) {
   return new Promise((resolve) => {
     speechSynthesis.cancel();
+    if (typeof stopClips === "function") stopClips(); // zittisce l'articolo registrato
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
     const v = bestVoice(lang) || (lang.startsWith("en") ? bestVoice("en") : null);
@@ -744,7 +748,7 @@ function place(slot, piece) {
   // l'articolo della frase che si sta costruendo (the o a) (pallini voce dal 2026-12-16).
   if (piece.kind === "verb" || piece.kind === "obj") speak(piece.item.say);
   else if (piece.kind === "blue") speak("at");
-  else if (piece.kind === "red") speak(ART_SAY[bSent.art]);
+  else if (piece.kind === "red") playArticle(bSent.art);
   slot.el.appendChild(shown);
   checkBuild();
 }
