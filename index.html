@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <meta name="robots" content="noindex">
-<title>Inglese: oggetti della scuola</title>
+<title>Inglese: giochi di parole</title>
 <link rel="icon" href="cards/schoolbag.svg">
 <style>
   /* Codici BB1: nomi = cornice gialla, verbi = cornice verde,
@@ -58,8 +58,12 @@
   .screen.on { display: flex; }
 
   /* ---------- menu ---------- */
-  #menu { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 3vmin;
+  #menu, #themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 3vmin;
           width: min(1100px, 96vw); }
+  /* pagina iniziale: un argomento per tessera (dal 2026-12-16), tessere un po' più grandi */
+  #themes { grid-template-columns: repeat(auto-fit, minmax(240px, 320px)); justify-content: center; }
+  .tile.theme { font-size: 24px; }
+  .tile.theme img { height: 110px; border-radius: 6px; box-shadow: 0 3px 8px #0002; }
   .tile {
     background: #fff; border-radius: 24px; padding: 3vmin 2vmin; box-shadow: 0 4px 0 #0002;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vmin;
@@ -180,13 +184,16 @@
     #instr { order: 2; flex: 1 1 100%; min-height: 0; padding: 6px 12px; font-size: 15px; }
     #progress { padding-top: 8px; height: 36px; }
     /* menu: due colonne di tessere più basse, così si vedono tutti e cinque i giochi */
-    #menu { grid-template-columns: 1fr 1fr; gap: 10px; }
+    #menu, #themes { grid-template-columns: 1fr 1fr; gap: 10px; }
     .tile { min-height: 100px; font-size: 16px; padding: 10px 6px; gap: 6px; }
     .tile .ico { font-size: 40px; }
+    #themes { grid-template-columns: minmax(0, 280px); justify-content: center; } /* argomenti: una colonna */
+    .tile.theme { font-size: 17px; }
+    .tile.theme img { height: 64px; }
     /* titolo con lo stesso spazio, contenuto, sopra (verso la barra) e sotto (verso le tessere):
        4vh per parte, contando i 2vh di margine di main sopra; il blocco parte dall'alto
        e lo spazio che avanza resta in fondo */
-    #s-menu { gap: 0; justify-content: flex-start; }
+    #s-menu, #s-home { gap: 0; justify-content: flex-start; }
     .app-title { margin: 0; padding: 2vh 0 4vh; }
     #menu { margin-bottom: 2vh; }
   }
@@ -202,16 +209,16 @@
 <div id="progress"></div>
 
 <main>
-  <!-- MENU -->
-  <section class="screen on" id="s-menu">
-    <h1 class="app-title"><img src="cards/title.svg" alt="">School objects</h1>
-    <div id="menu">
-      <button class="tile" data-go="words"><span class="ico">🗣️</span>Guarda, ascolta e ripeti</button>
-      <button class="tile" data-go="touch"><span class="ico">👂</span>Ascolta e tocca</button>
-      <button class="tile" data-go="memory"><span class="ico">🧠</span>Memory</button>
-      <button class="tile" data-go="say"><span class="ico">💬</span>Leggi la frase</button>
-      <button class="tile" data-go="build"><span class="ico">🧩</span>Costruisci la frase</button>
-    </div>
+  <!-- PAGINA INIZIALE: scelta dell'argomento (dal 2026-12-16); tessere da THEMES -->
+  <section class="screen on" id="s-home">
+    <h1 class="app-title">English</h1>
+    <div id="themes"></div>
+  </section>
+
+  <!-- MENU DI UN ARGOMENTO: tessere dei giochi da theme.games -->
+  <section class="screen" id="s-menu">
+    <h1 class="app-title"><img id="menu-img" src="cards/title.svg" alt=""><span id="menu-title"></span></h1>
+    <div id="menu"></div>
   </section>
 
   <!-- 1. PAROLE: ascolta, ascolta piano, dillo tu -->
@@ -295,8 +302,8 @@ if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add
    o la frase e la confronta con l'audio.
    Nomi come sul quaderno di scuola (inglese britannico, come BB1).
    ===================================================================== */
-const OBJECTS = [
-  { id: "pencil",      say: "pencil",       img: "cards/pencil.svg" },
+const SCHOOL_OBJECTS = [
+  { id: "pencil",     say: "pencil",       img: "cards/pencil.svg" },
   { id: "feltTip",     say: "felt-tip pen", img: "cards/felt-tip-pen.svg", alt: ["felt tip", "felt pen", "felt tip pen"] },
   // "roola": grafia solo per la voce; con "ruler" la sintesi sembrava dire una doppia L (scelta a orecchio il 2026-12-08)
   { id: "ruler",       say: "roola",        img: "cards/ruler.svg" },
@@ -309,13 +316,35 @@ const OBJECTS = [
   { id: "book",        say: "book",         img: "cards/book.svg", opens: true },
 ];
 // Verbi BB1 scelti: take, open, close, look (at). open/close solo con ciò che si apre.
-const VERBS = [
+const SCHOOL_VERBS = [
   { id: "take",  say: "take",  img: "cards/take.svg" },
   { id: "open",  say: "open",  img: "cards/open.svg",  onlyOpens: true },
   { id: "close", say: "close", img: "cards/close.svg", onlyOpens: true },
   { id: "look",  say: "look",  img: "cards/look.svg",  prep: "at" },
 ];
+/* ---------- argomenti (nuclei tematici, dal 2026-12-16) ----------
+   La pagina iniziale mostra una tessera per argomento; ogni argomento ha le sue
+   parole (objects), i suoi verbi (verbs, solo se ci sono frasi semaforo) e la lista
+   dei giochi da mostrare nel suo menu (games, chiavi di GAMES). Il nome dell'argomento
+   è in inglese, come il titolo: sono le uniche scritte in inglese dell'app. */
+const GAMES = {
+  words:  { ico: "🗣️", name: "Guarda, ascolta e ripeti" },
+  touch:  { ico: "👂", name: "Ascolta e tocca" },
+  memory: { ico: "🧠", name: "Memory" },
+  say:    { ico: "💬", name: "Leggi la frase" },
+  build:  { ico: "🧩", name: "Costruisci la frase" },
+};
+const THEMES = [
+  { id: "school", name: "School objects", img: "cards/title.svg",
+    objects: SCHOOL_OBJECTS, verbs: SCHOOL_VERBS, games: ["words", "touch", "memory", "say", "build"] },
+];
+// Parole e verbi dell'argomento scelto: i giochi leggono sempre questi due.
+let theme = null, OBJECTS = [], VERBS = [];
 const ROUND = { touch: 8, say: 6, build: 6 };
+// Pallino rosso detto da solo, con grafie solo per la voce (come "roola"), scelte a orecchio
+// sul tablet il 2026-12-16 fra 14 prove: "the" scritto normale suonava come "a", "thuh" no;
+// "a" isolata si leggeva come la lettera ("ei"), "uh" no. Il blu resta "at".
+const ART_SAY = { the: "thuh", a: "uh" };
 const RED = "var(--red)", BLUE = "var(--blue)";
 
 /* ---------- utilità ---------- */
@@ -398,6 +427,7 @@ const bad = () => tone([300, 220], 0.16);
 /* ---------- navigazione ---------- */
 let current = "menu", help = "";
 const HELP = {
+  home: "Scegli un argomento.",
   menu: "Scegli un gioco.",
   words: "Di' la parola in inglese. Per sentirla, tocca l'altoparlante.",
   touch: "Ascolta la parola e tocca la figura giusta.",
@@ -409,11 +439,12 @@ const HELP = {
 function show(name) {
   speechSynthesis.cancel();
   document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("on", s.id === "s-" + name));
-  $("home-btn").classList.toggle("hidden", name === "menu");
-  if (name === "menu" || name === "end") setProgress(0, 0);
+  $("home-btn").classList.toggle("hidden", name === "home");
+  if (name === "home" || name === "menu" || name === "end") setProgress(0, 0);
   current = name; help = HELP[name] || "";
   $("instr").textContent = help;
-  $("stars").style.visibility = name === "menu" ? "hidden" : "visible"; // a fine giro resta il totale
+  // a fine giro resta il totale
+  $("stars").style.visibility = name === "home" || name === "menu" ? "hidden" : "visible";
 }
 function setProgress(done, total) {
   const p = $("progress"); p.innerHTML = "";
@@ -436,12 +467,38 @@ async function start(game) {
   if (game === "say") sayStart();
   if (game === "build") buildStart();
 }
-document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => start(b.dataset.go)));
-$("home-btn").onclick = () => show("menu");
+// Pagina iniziale: una tessera per argomento. Toccandola si apre il menu dei suoi giochi.
+function homeBuild() {
+  const box = $("themes"); box.innerHTML = "";
+  THEMES.forEach((t) => {
+    const b = document.createElement("button");
+    b.className = "tile theme";
+    b.innerHTML = `<img src="${t.img}" alt=""><span></span>`;
+    b.querySelector("span").textContent = t.name;
+    b.onclick = () => openTheme(t);
+    box.appendChild(b);
+  });
+}
+function openTheme(t) {
+  theme = t; OBJECTS = t.objects; VERBS = t.verbs || [];
+  $("menu-img").src = t.img; $("menu-title").textContent = t.name;
+  const menu = $("menu"); menu.innerHTML = "";
+  t.games.forEach((g) => {
+    const b = document.createElement("button");
+    b.className = "tile";
+    b.innerHTML = `<span class="ico">${GAMES[g].ico}</span>${GAMES[g].name}`;
+    b.onclick = () => start(g);
+    menu.appendChild(b);
+  });
+  show("menu");
+}
+homeBuild();
+// 🏠: da un gioco torna al menu dell'argomento, dal menu alla pagina iniziale.
+$("home-btn").onclick = () => show(current === "menu" ? "home" : "menu");
 $("end-home").onclick = () => show("menu");
 $("end-again").onclick = () => start(lastGame);
-$("help-btn").onclick = () => sayIt(help || HELP.menu);
-$("instr").textContent = HELP.menu; // all'apertura: il menu
+$("help-btn").onclick = () => sayIt(help || HELP.home);
+$("instr").textContent = HELP.home; // all'apertura: la pagina iniziale
 async function finish() {
   party(); good(); await wait(400);
   show("end"); sayIt(HELP.end);
@@ -676,7 +733,11 @@ function place(slot, piece) {
   if (slot.has) unplace(slot.el);
   slot.has = piece; piece.el.classList.add("used");
   const shown = partEl(piece, true);
+  // Ogni pezzo messo si sente: carte con il loro nome, pallino blu "at", pallino rosso
+  // l'articolo della frase che si sta costruendo (the o a) (pallini voce dal 2026-12-16).
   if (piece.kind === "verb" || piece.kind === "obj") speak(piece.item.say);
+  else if (piece.kind === "blue") speak("at");
+  else if (piece.kind === "red") speak(ART_SAY[bSent.art]);
   slot.el.appendChild(shown);
   checkBuild();
 }
@@ -743,7 +804,7 @@ $("b-say").onclick = () => bSent && speak(bSent.text);
 $("b-slow").onclick = () => bSent && speak(bSent.text, { slow: true });
 
 /* precarica le figure */
-[...OBJECTS, ...VERBS].forEach((x) => { const i = new Image(); i.src = x.img; });
+THEMES.flatMap((t) => [...t.objects, ...(t.verbs || [])]).forEach((x) => { const i = new Image(); i.src = x.img; });
 </script>
 </body>
 </html>
