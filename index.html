@@ -157,6 +157,16 @@
   .dragging { position: fixed !important; z-index: 50; pointer-events: none; transform: scale(1.1); }
   .sentence .card, .sentence .dot.small { transition: transform .2s; }
 
+  /* ---------- 6. ascolta e colora (colori) ---------- */
+  #p-obj { width: min(40vw, 40vh); height: min(40vw, 40vh); background: #fff; border-radius: 6px;
+           box-shadow: 0 3px 8px #0002; flex: 0 0 auto; }
+  #p-obj svg { width: 100%; height: 100%; display: block; }
+  #p-obj * { transition: fill .5s, stroke .5s; }
+  .pots { display: flex; gap: 3vmin; flex-wrap: wrap; justify-content: center; }
+  .pot { width: min(11vw, 13vh); height: min(11vw, 13vh); border-radius: 50%; background: var(--c);
+         border: 6px solid #111; box-shadow: 0 4px 0 #0002; flex: 0 0 auto; }
+  .pot:active { transform: translateY(3px); box-shadow: 0 1px 0 #0002; }
+
   /* ---------- festa ---------- */
   #party { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 90; }
   #party span { position: absolute; top: -60px; font-size: 44px; animation: fall 2.2s linear forwards; }
@@ -172,6 +182,8 @@
     .choices .card { --card: min(18vw, 30vh); }
     .choices.many .card { --card: min(14vw, 21vh); }
     .choices.many { gap: 2vmin; }
+    #p-obj { width: min(36vw, 34vh); height: min(36vw, 34vh); }
+    .pot { width: min(10vw, 11vh); height: min(10vw, 11vh); border-width: 5px; }
   }
   /* Cellulare (schermo stretto, dal 2026-12-08): l'istruzione andava a capo a ogni parola
      e usciva dalla barra alta 80 px. Qui 🏠, 🔊 e ⭐ stanno sulla prima riga e l'istruzione
@@ -282,6 +294,17 @@
     <div class="tray" id="b-tray"></div>
   </section>
 
+  <!-- 6. ASCOLTA E COLORA (colori): sente il colore e tocca il barattolo giusto -->
+  <section class="screen" id="s-paint">
+    <div id="p-obj"></div>
+    <div class="pots" id="p-pots"></div>
+    <div class="controls">
+      <button class="ctl" id="p-say" aria-label="riascolta">🔊</button>
+      <button class="ctl" id="p-slow" aria-label="ascolta piano">🐢</button>
+    </div>
+    <div class="feedback" id="p-fb"></div>
+  </section>
+
   <!-- FINE GIRO -->
   <section class="screen" id="s-end">
     <div class="end">🏆</div>
@@ -293,6 +316,7 @@
 </main>
 <div id="party"></div>
 
+<script src="colora.js"></script><!-- PAINT_SVGS: oggetti da colorare, generati da strumenti/disegna-carte.py -->
 <script>
 if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add("android");
 "use strict";
@@ -322,6 +346,21 @@ const SCHOOL_VERBS = [
   { id: "close", say: "close", img: "cards/close.svg", onlyOpens: true },
   { id: "look",  say: "look",  img: "cards/look.svg",  prep: "at" },
 ];
+// Colori (2026-12-16): aggettivi, quindi carte con cornice arancione (codice BB1).
+// hex = il colore della carta e della vernice in «Ascolta e colora» (uguale a disegna-carte.py).
+const COLOURS = [
+  { id: "red",    say: "red",    hex: "#e8483b" },
+  { id: "blue",   say: "blue",   hex: "#2f7fe0" },
+  { id: "yellow", say: "yellow", hex: "#ffd21f" },
+  { id: "green",  say: "green",  hex: "#3fa34d" },
+  { id: "orange", say: "orange", hex: "#ff8a1f" },
+  { id: "pink",   say: "pink",   hex: "#ff8fc0" },
+  { id: "purple", say: "purple", hex: "#8e55c9" },
+  { id: "brown",  say: "brown",  hex: "#8b5a2b" },
+  { id: "black",  say: "black",  hex: "#222222" },
+  { id: "white",  say: "white",  hex: "#ffffff" },
+  { id: "grey",   say: "grey",   hex: "#9aa0a6" },
+].map((c) => ({ ...c, img: `cards/colour-${c.id}.svg` }));
 /* ---------- argomenti (nuclei tematici, dal 2026-12-16) ----------
    La pagina iniziale mostra una tessera per argomento; ogni argomento ha le sue
    parole (objects), i suoi verbi (verbs, solo se ci sono frasi semaforo) e la lista
@@ -333,14 +372,17 @@ const GAMES = {
   memory: { ico: "🧠", name: "Memory" },
   say:    { ico: "💬", name: "Leggi la frase" },
   build:  { ico: "🧩", name: "Costruisci la frase" },
+  paint:  { ico: "🎨", name: "Ascolta e colora" },
 };
 const THEMES = [
   { id: "school", name: "School objects", img: "cards/title.svg",
     objects: SCHOOL_OBJECTS, verbs: SCHOOL_VERBS, games: ["words", "touch", "memory", "say", "build"] },
+  { id: "colours", name: "Colours", img: "cards/colours-title.svg",
+    objects: COLOURS, games: ["words", "touch", "memory", "paint"] },
 ];
 // Parole e verbi dell'argomento scelto: i giochi leggono sempre questi due.
 let theme = null, OBJECTS = [], VERBS = [];
-const ROUND = { touch: 8, say: 6, build: 6 };
+const ROUND = { touch: 8, say: 6, build: 6, paint: 8 };
 // Pallino rosso: l'articolo detto da solo è un file audio, non la sintesi (2026-12-16).
 // La sintesi lo sbagliava: "the" scritto normale suonava "a" sulle voci Google di Android,
 // e il comando SSML con il suono esatto funzionava solo a volte. I due file sono la voce
@@ -445,6 +487,7 @@ const HELP = {
   memory: "Trova le coppie: una figura e il suo suono.",
   say: "Di' la frase in inglese, poi tocca l'altoparlante e confronta.",
   build: "Ascolta la frase e metti le carte nell'ordine giusto.",
+  paint: "Ascolta il colore e tocca il barattolo giusto.",
   end: "Ottimo lavoro!", // testi senza maschile o femminile
 };
 function show(name) {
@@ -477,6 +520,7 @@ async function start(game) {
   if (game === "memory") memStart();
   if (game === "say") sayStart();
   if (game === "build") buildStart();
+  if (game === "paint") paintStart();
 }
 // Pagina iniziale: una tessera per argomento. Toccandola si apre il menu dei suoi giochi.
 function homeBuild() {
@@ -813,6 +857,54 @@ function hit(target, e) {
 }
 $("b-say").onclick = () => bSent && speak(bSent.text);
 $("b-slow").onclick = () => bSent && speak(bSent.text, { slow: true });
+
+/* =====================================================================
+   6. ASCOLTA E COLORA (colori)
+   Un oggetto della scuola in bianco, da colorare; sente un colore e tocca il
+   barattolo giusto: l'oggetto si colora e la voce dice il modello con
+   aggettivo e nome ("a red book", "an orange pen"). Il bianco non viene mai
+   chiesto (l'oggetto non cambierebbe), ma può comparire fra i barattoli.
+   ===================================================================== */
+let pN = 0, pTarget = null, pObj = null, pMiss = false, pBusy = false, pQueue = [];
+function paintStart() {
+  pN = 0; pTarget = null; resetStars(ROUND.paint);
+  const ids = Object.keys(PAINT_SVGS);
+  pQueue = [...shuffle(ids), ...shuffle(ids)]; // 6 oggetti, ripetuti per gli 8 turni
+  paintNext();
+}
+function paintNext() {
+  if (pN >= ROUND.paint) return finish();
+  setProgress(pN, ROUND.paint); $("p-fb").textContent = ""; pMiss = false; pBusy = false;
+  pObj = SCHOOL_OBJECTS.find((o) => o.id === pQueue[pN]);
+  pTarget = pick(COLOURS.filter((c) => c.id !== "white" && c !== pTarget));
+  const box = $("p-obj");
+  box.innerHTML = PAINT_SVGS[pObj.id]; box.style.setProperty("--paint", "#fff");
+  const pots = $("p-pots"); pots.innerHTML = "";
+  shuffle([pTarget, ...shuffle(COLOURS.filter((c) => c !== pTarget)).slice(0, 5)]).forEach((c) => {
+    const b = document.createElement("button");
+    b.className = "pot"; b.style.setProperty("--c", c.hex); b.setAttribute("aria-label", "colore");
+    b.onclick = async () => {
+      if (pBusy) return;
+      if (c === pTarget) {
+        pBusy = true;
+        box.style.setProperty("--paint", c.hex); good(); if (!pMiss) addStar(c.id); $("p-fb").textContent = "⭐";
+        await wait(500);
+        const art = /^[aeiou]/.test(c.say) ? "an" : "a";
+        await speak(`${art} ${c.say} ${pObj.say}`); await wait(700);
+        if (current !== "paint") return;
+        pN++; paintNext();
+      } else {
+        bad(); flash(b, "shake"); pMiss = true;
+        await speak(c.say); await wait(300); await speak(pTarget.say); // "questo è blue… io cercavo red"
+      }
+    };
+    pots.appendChild(b);
+  });
+  const t = pTarget;
+  introDone.then(() => wait(300)).then(() => { if (current === "paint" && pTarget === t) speak(t.say); });
+}
+$("p-say").onclick = () => pTarget && speak(pTarget.say);
+$("p-slow").onclick = () => pTarget && speak(pTarget.say, { slow: true });
 
 /* precarica le figure */
 THEMES.flatMap((t) => [...t.objects, ...(t.verbs || [])]).forEach((x) => { const i = new Image(); i.src = x.img; });
