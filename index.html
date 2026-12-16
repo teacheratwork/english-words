@@ -200,6 +200,7 @@
     .tile { min-height: 100px; font-size: 16px; padding: 10px 6px; gap: 6px; }
     .tile .ico { font-size: 40px; }
     #themes { grid-template-columns: minmax(0, 280px); justify-content: center; } /* argomenti: una colonna */
+    #s-home { padding-top: 4vh; } /* senza titolo: un po' di spazio sotto la barra */
     .tile.theme { font-size: 17px; }
     .tile.theme img { height: 64px; }
     /* titolo con lo stesso spazio, contenuto, sopra (verso la barra) e sotto (verso le tessere):
@@ -222,8 +223,7 @@
 
 <main>
   <!-- PAGINA INIZIALE: scelta dell'argomento (dal 2026-12-16); tessere da THEMES -->
-  <section class="screen on" id="s-home">
-    <h1 class="app-title">English</h1>
+  <section class="screen on" id="s-home"><!-- senza titolo (tolto il 2026-12-16 su richiesta) -->
     <div id="themes"></div>
   </section>
 
