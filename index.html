@@ -344,7 +344,14 @@ const ROUND = { touch: 8, say: 6, build: 6 };
 // Pallino rosso detto da solo, con grafie solo per la voce (come "roola"), scelte a orecchio
 // sul tablet il 2026-12-16 fra 14 prove: "the" scritto normale suonava come "a", "thuh" no;
 // "a" isolata si leggeva come la lettera ("ei"), "uh" no. Il blu resta "at".
-const ART_SAY = { the: "thuh", a: "uh" };
+// Su Android (voci Google: Pixel, tablet) "thuh" suonava ancora come "a": lì "the" si chiede
+// alla voce con il suono esatto (comando SSML, IPA ðə), scelto a orecchio sul Pixel lo
+// stesso giorno. Sul PC resta "thuh": non è detto che le sue voci capiscano il comando.
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+const ART_SAY = {
+  the: IS_ANDROID ? '<speak><phoneme alphabet="ipa" ph="ðə">the</phoneme></speak>' : "thuh",
+  a: "uh",
+};
 const RED = "var(--red)", BLUE = "var(--blue)";
 
 /* ---------- utilità ---------- */
